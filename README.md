@@ -1,5 +1,5 @@
 # Barcode Scanner
-Single-page web app that reads barcodes and QR codes with the phone camera or from a photo, keeps a history and exports it to CSV.
+Single-page web app that reads barcodes and QR codes with the phone camera, keeps a history and exports it to CSV.
 
 Everything is in `index.html`; images are processed on the device.
 

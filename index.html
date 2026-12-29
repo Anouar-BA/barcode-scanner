@@ -28,16 +28,8 @@ ul{padding:0}
 <main>
 <h1>Barcode Scanner</h1>
 <video id="video" playsinline muted hidden></video>
-<div class="row">
-<button id="start">Live scan</button>
-<label class="btn">Take a photo<input id="snap" type="file" accept="image/*" capture="environment" hidden></label>
-<label class="btn">From gallery<input id="photo" type="file" accept="image/*" hidden></label>
-</div>
-<div id="tools" hidden>
-<p id="tip">Blurry? Hold the phone 15–25 cm away and zoom in, or try another camera.</p>
-<label id="zoomRow" hidden>Zoom <input id="zoom" type="range" style="width:100%"></label>
-<div class="row"><select id="cams" aria-label="Camera" style="flex:2;padding:12px;border-radius:10px;font:inherit"></select><button id="torch" class="alt" hidden>Light</button></div>
-</div>
+<div class="row"><button id="start">Scan</button></div>
+<div class="row"><button id="torch" class="alt" hidden>Light</button></div>
 <p id="status" role="status">Loading scanner…</p>
 <ul id="list"></ul>
 <div class="row"><button class="alt" id="csv">Export CSV</button><button class="alt" id="clear">Clear history</button></div>
@@ -85,7 +77,7 @@ function render(){
     c.textContent='Copy';c.onclick=()=>navigator.clipboard.writeText(s.text).then(()=>status('Copied.'),()=>status('Copy is blocked here.'));
     li.append(b,i,c);return li}));
 }
-function stop(){clearTimeout(timer);stream&&stream.getTracks().forEach(t=>t.stop());stream=null;video.hidden=true;$('tools').hidden=true;torchOn=false;$('start').textContent='Live scan'}
+function stop(){clearTimeout(timer);stream&&stream.getTracks().forEach(t=>t.stop());stream=null;video.hidden=true;$('torch').hidden=true;torchOn=false;$('start').textContent='Scan'}
 async function loop(){
   if(!stream)return;
   try{if(video.videoWidth){const r=await decode(video,video.videoWidth,video.videoHeight);if(r&&stream)add(r)}}catch(e){}
@@ -105,28 +97,17 @@ async function open(id){
       if(zero&&zero.deviceId!==track().getSettings().deviceId)return open(zero.deviceId);
     }
     await setup();
-    $('start').textContent='Stop camera';status('Point the camera at a barcode.');loop();
-  }catch(e){stop();status('Live camera is not available here. Use “Take a photo” instead.')}
+    $('start').textContent='Stop';status('Point the camera at a barcode.');loop();
+  }catch(e){stop();status('Camera unavailable. Allow camera access in your browser, then try again.')}
   $('start').disabled=false;
 }
 async function setup(){
   const caps=track().getCapabilities?track().getCapabilities():{};
   if(caps.focusMode&&caps.focusMode.includes('continuous'))await tune({focusMode:'continuous'});
-  $('zoomRow').hidden=!caps.zoom;
-  if(caps.zoom){
-    const z=$('zoom'), start=Math.min(Math.max(2,caps.zoom.min),caps.zoom.max);
-    z.min=caps.zoom.min;z.max=Math.min(caps.zoom.max,6);z.step=caps.zoom.step||0.1;z.value=start;
-    await tune({zoom:start});
-  }
+  if(caps.zoom)await tune({zoom:Math.min(Math.max(2,caps.zoom.min),caps.zoom.max)});
   $('torch').hidden=!caps.torch;
-  const all=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
-  $('cams').replaceChildren(...all.map((d,i)=>new Option(d.label||'Camera '+(i+1),d.deviceId)));
-  $('cams').value=track().getSettings().deviceId||'';
-  $('tools').hidden=false;
 }
 $('start').onclick=()=>{if(stream){stop();status('Camera stopped.')}else open()};
-$('cams').onchange=()=>open($('cams').value);
-$('zoom').oninput=()=>stream&&tune({zoom:Number($('zoom').value)});
 $('torch').onclick=()=>{torchOn=!torchOn;stream&&tune({torch:torchOn})};
 // Tap the picture to ask the camera to focus again.
 video.onclick=async()=>{
@@ -136,14 +117,6 @@ video.onclick=async()=>{
     if(caps.focusMode.includes('continuous'))setTimeout(()=>stream&&tune({focusMode:'continuous'}),1500);
   }
 };
-$('snap').onchange=$('photo').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
-  status('Reading photo…');
-  try{const img=await createImageBitmap(f);const r=await decode(img,img.width,img.height);
-    if(r){last='';add(r)}else status('No barcode found. Try a closer, sharper photo.')}
-  catch(err){status('This image could not be read.')}
-  e.target.value='';
-};
 $('csv').onclick=()=>{
   if(!history.length)return status('Nothing to export.');
   const q=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
@@ -151,16 +124,6 @@ $('csv').onclick=()=>{
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download='scans.csv';a.click();
 };
 $('clear').onclick=()=>{history=[];last='';save();render();status('History cleared.')};
-// The claude.ai preview frame blocks the camera and file downloads.
-if(window.claude){
-  $('start').hidden=true;$('csv').textContent='Copy CSV';
-  $('csv').onclick=()=>{
-    if(!history.length)return status('Nothing to copy.');
-    const q=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
-    navigator.clipboard.writeText('code,format,date\n'+history.map(s=>[s.text,s.format,s.date].map(q).join(',')).join('\n'))
-      .then(()=>status('CSV copied.'),()=>status('Copy is blocked here.'));
-  };
-}
 render();
 </script>
 </body>
