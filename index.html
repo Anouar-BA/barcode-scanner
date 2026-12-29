@@ -26,6 +26,7 @@ li{display:flex;align-items:center;gap:12px;background:var(--card);border-radius
 li .info{flex:1;min-width:0;word-break:break-word}
 li strong{display:block;font-weight:600}
 li small{display:block;color:var(--mut)}
+li.product{cursor:pointer}
 li.done{opacity:.55}
 li.done strong{text-decoration:line-through}
 li.empty{display:block;text-align:center;color:var(--mut);padding:32px 16px}
@@ -88,6 +89,7 @@ dialog .tools button{padding:12px}
 <label>Product name<input id="fName" required></label>
 <label>Price in DT (optional)<input id="fPrice" inputmode="decimal" placeholder="0.000"></label>
 <p id="formError" role="alert"></p>
+<button type="button" class="icon bad" id="delete" hidden>Delete this product</button>
 <div class="tools"><button type="button" class="alt" id="cancel">Cancel</button><button>Save</button></div>
 </form>
 </dialog>
@@ -148,7 +150,7 @@ function openForm(code,scan){
   $('formTitle').textContent=scan?'New product. Add it to your list?':p?'Edit product':'Add a product';
   $('fCode').value=code||'';$('fCode').readOnly=!!code;
   $('fName').value=p?p.name:'';$('fPrice').value=p&&p.price!=null?p.price:'';
-  $('formError').textContent='';
+  $('formError').textContent='';$('delete').hidden=!editing;
   $('dialog').showModal();
 }
 $('form').onsubmit=e=>{
@@ -161,6 +163,10 @@ $('form').onsubmit=e=>{
   products[code]={name,price};
   $('dialog').close();
   if(fromScan)addToCart(code);else{save();render()}
+};
+$('delete').onclick=()=>{
+  if(!confirm('Delete '+products[editing].name+'?'))return;
+  cart=cart.filter(i=>i.code!==editing);delete products[editing];save();render();$('dialog').close();
 };
 $('cancel').onclick=()=>$('dialog').close();
 $('dialog').onclose=()=>{lastAt=Date.now()};
@@ -192,13 +198,10 @@ function renderProducts(){
   const q=$('search').value.trim().toLowerCase();
   const list=Object.entries(products).filter(([c,p])=>(p.name+' '+c).toLowerCase().includes(q)).sort((a,b)=>a[1].name.localeCompare(b[1].name));
   $('products').replaceChildren(...list.map(([code,p])=>{
-    const li=el('li',''), info=el('div','',{className:'info'});
-    info.append(el('strong',p.name),el('small',(p.price==null?'No price':money(p.price))+' · '+code));
-    li.append(info,el('button','+',{ariaLabel:'Add '+p.name+' to list',onclick:()=>{addToCart(code);show(false)}}),
-      el('button','✎',{className:'icon',ariaLabel:'Edit '+p.name,onclick:()=>openForm(code,false)}),
-      el('button','✕',{className:'icon bad',ariaLabel:'Delete '+p.name,onclick:()=>{
-        if(!confirm('Delete '+p.name+'?'))return;
-        delete products[code];cart=cart.filter(i=>i.code!==code);save();render()}}));
+    const li=el('li','',{className:'product',tabIndex:0,role:'button',onclick:()=>openForm(code,false)}), info=el('div','',{className:'info'});
+    li.onkeydown=e=>{if(e.key==='Enter')openForm(code,false)};
+    info.append(el('strong',p.name),el('small',code));
+    li.append(info,el('span',p.price==null?'—':money(p.price)));
     return li}));
   if(!list.length)$('products').append(el('li',q?'No match.':'No products yet.',{className:'empty'}));
 }
