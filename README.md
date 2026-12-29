@@ -1,9 +1,6 @@
 # Barcode Scanner
-Single-page web app that reads barcodes and QR codes with the phone camera, keeps a history and exports it to CSV.
+Scan barcodes with the phone camera to build a list with quantities, prices and a total. Unknown barcodes can be saved as new products. The list exports to CSV.
 
-Everything is in `index.html`; images are processed on the device.
-
-To host it: repository Settings > Pages > Deploy from a branch > main / root.
-(GitHub Free requires the repository to be public for Pages.)
+Products and lists are stored only in the browser of the phone you use.
 
 Decoding uses [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) 2.2.4 (MIT), built on ZXing-C++ (Apache-2.0).
