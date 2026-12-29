@@ -168,7 +168,7 @@ input[type=date]{color-scheme:dark}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .dock{z-index:8;white-space:nowrap}
 .dock button{padding:12px 14px}
-#scanFrame{position:absolute;inset:0 0 calc(max(16px,env(safe-area-inset-bottom)) + 68px) 0;width:100%;height:calc(100% - max(16px,env(safe-area-inset-bottom)) - 68px);border:0;z-index:7;background:var(--bg)}
+#scanFrame{position:absolute;left:0;top:env(safe-area-inset-top);width:100%;height:calc(100% - env(safe-area-inset-top));border:0;z-index:7;background:var(--bg)}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>

@@ -1,4 +1,4 @@
-const CACHE = 'finance-scan-v1';
+const CACHE = 'finance-scan-v2';
 const LOCAL = ['./', './index.html', './scan.html', './manifest.json', './logo-192.png', './logo-512.png', './logo-180.png', './firebase-config.js'];
 const CDN = [
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js',
