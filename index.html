@@ -60,12 +60,23 @@ async function decode(src,w,h){
   const r=await ZXingWASM.readBarcodesFromImageData(ctx.getImageData(0,0,canvas.width,canvas.height),opts);
   return r.find(x=>x.isValid!==false&&x.text);
 }
+// Browsers only allow sound after a tap, so the audio is unlocked on the first one.
+let audio=null;
+function unlock(){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}}
+addEventListener('pointerdown',unlock);addEventListener('click',unlock);
+function beep(){
+  if(!audio)return;
+  const o=audio.createOscillator(), g=audio.createGain(), t=audio.currentTime;
+  o.type='square';o.frequency.value=1800;
+  g.gain.setValueAtTime(0.25,t);g.gain.setValueAtTime(0.25,t+0.1);g.gain.exponentialRampToValueAtTime(0.001,t+0.13);
+  o.connect(g).connect(audio.destination);o.start(t);o.stop(t+0.14);
+}
 function add(r){
   const now=Date.now();
   if(r.text===last&&now-lastAt<3000){lastAt=now;return}
   last=r.text;lastAt=now;
   history.unshift({text:r.text,format:r.format,date:new Date().toISOString()});
-  save();render();status('Scanned: '+r.text);navigator.vibrate&&navigator.vibrate(100);
+  save();render();beep();status('Scanned: '+r.text);navigator.vibrate&&navigator.vibrate(100);
 }
 function render(){
   $('list').replaceChildren(...history.map(s=>{
@@ -88,6 +99,11 @@ async function open(id){
     const size={width:{ideal:1920},height:{ideal:1080}};
     stream=await navigator.mediaDevices.getUserMedia({video:id?{deviceId:{exact:id},...size}:{facingMode:{ideal:'environment'},...size}});
     video.srcObject=stream;video.hidden=false;await video.play();
+    // Default to "camera 0" (named e.g. "camera2 0, facing back" on Android).
+    if(!id){
+      const zero=(await navigator.mediaDevices.enumerateDevices()).find(d=>d.kind==='videoinput'&&/^camera2? 0\b/i.test(d.label));
+      if(zero&&zero.deviceId!==track().getSettings().deviceId)return open(zero.deviceId);
+    }
     await setup();
     $('start').textContent='Stop camera';status('Point the camera at a barcode.');loop();
   }catch(e){stop();status('Live camera is not available here. Use “Take a photo” instead.')}
