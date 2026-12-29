@@ -55,6 +55,10 @@ dialog label{display:block;margin:12px 0;color:var(--mut);font-size:.9rem}
 dialog input{margin-top:4px;background:var(--bg);color:var(--fg)}
 dialog .tools button{padding:12px}
 #formError{color:var(--bad);margin:0}
+select{font:inherit;width:100%;padding:12px;margin-top:4px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.link{text-align:center}
+.link a{color:var(--acc)}
+#bError{color:var(--bad);margin:0}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -70,6 +74,8 @@ dialog .tools button{padding:12px}
 <button id="torch" class="alt" hidden>Light</button>
 <p id="status" role="status">Loading scanner…</p>
 <ul id="cart"></ul>
+<div class="tools"><button id="toBudget">Add to Budget</button></div>
+<p class="link"><a href="../Budget/">Open my Budget app</a></p>
 <div class="tools"><button class="alt" id="csv">Export CSV</button><button class="alt" id="clear">New list</button></div>
 </section>
 <section id="productsView" hidden>
@@ -82,6 +88,16 @@ dialog .tools button{padding:12px}
 <div id="totalRow"><span>Total</span><span id="total"></span></div>
 <nav><button class="tab" id="tabList" aria-pressed="true">List</button><button id="start">Scan</button><button class="tab" id="tabProducts" aria-pressed="false">Products</button></nav>
 </footer>
+<dialog id="budgetDialog">
+<form id="budgetForm">
+<strong>Add to Budget</strong>
+<label>Category<select id="bCat"></select></label>
+<label>Amount<input id="bAmount" inputmode="decimal" required></label>
+<label>Note<input id="bNote"></label>
+<p id="bError" role="alert"></p>
+<div class="tools"><button type="button" class="alt" id="bCancel">Cancel</button><button>Save</button></div>
+</form>
+</dialog>
 <dialog id="dialog">
 <form id="form">
 <strong id="formTitle"></strong>
@@ -265,6 +281,37 @@ $('csv').onclick=()=>{
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeffbarcode,product,quantity,price,total\n'+rows.join('\n')],{type:'text/csv'}));a.download='list.csv';a.click();
 };
 $('clear').onclick=()=>{if(cart.length&&confirm('Empty the current list? Your products are kept.')){cart=[];last='';save();render();status('New list.')}};
+// Budget app link: both apps are on the same site, so they share this phone's storage.
+const BUDGET='finance-app-v1';
+const day=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
+function budget(){const b=load(BUDGET,null);return b&&Array.isArray(b.categories)&&Array.isArray(b.purchases)&&b.categories.length?b:null}
+let sent=load('sent','');
+$('toBudget').onclick=()=>{
+  if(!cart.length)return status('The list is empty.');
+  const b=budget();
+  if(!b){scrollTo(0,0);return status('No Budget data found. Open your Budget app in this same browser, add one purchase, then try again.')}
+  if(sent===JSON.stringify(cart.map(i=>[i.code,i.qty]))&&!confirm('This list was already added to Budget. Add it again?'))return;
+  if(stream)stop();
+  const month=day().slice(0,7);
+  $('bCat').replaceChildren(...b.categories.map(c=>{
+    const spent=b.purchases.filter(x=>x.cat===c.id&&String(x.date).startsWith(month)).reduce((s,x)=>s+x.price,0);
+    return new Option(c.icon+' '+c.name+' (left: '+Math.round((c.budget-spent)*100)/100+')',c.id)}));
+  const total=cart.reduce((s,i)=>s+(has(i.code)&&products[i.code].price||0)*i.qty,0);
+  $('bAmount').value=total?total.toFixed(3):'';
+  $('bNote').value=cart.map(i=>(has(i.code)?products[i.code].name:i.code)+(i.qty>1?' ×'+i.qty:'')).join(', ').slice(0,120);
+  $('bError').textContent='';$('budgetDialog').showModal();
+};
+$('budgetForm').onsubmit=e=>{
+  e.preventDefault();
+  const price=Number($('bAmount').value.trim().replace(',','.')), b=budget();
+  if(!(price>0&&isFinite(price)))return $('bError').textContent='Enter an amount above 0.';
+  if(!b||!b.categories.some(c=>c.id===$('bCat').value))return $('bError').textContent='Budget data changed. Close and try again.';
+  b.purchases.push({id:Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4),cat:$('bCat').value,price,date:day(),note:$('bNote').value.trim(),ts:Date.now()});
+  try{localStorage.setItem(BUDGET,JSON.stringify(b));sent=JSON.stringify(cart.map(i=>[i.code,i.qty]));localStorage.setItem('sent',JSON.stringify(sent))}
+  catch(err){return $('bError').textContent='Could not save on this phone.'}
+  $('budgetDialog').close();scrollTo(0,0);status('Added to Budget.');
+};
+$('bCancel').onclick=()=>$('budgetDialog').close();
 render();
 </script>
 </body>
